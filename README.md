@@ -5,7 +5,7 @@ A VS Code extension for reading PDFs. Select text, and the highlight and the quo
 ## Install
 
 ```
-code --install-extension marginal-0.1.0.vsix
+code --install-extension marginal-0.2.0.vsix
 ```
 
 Or in VS Code: Extensions → `…` → Install from VSIX. If another extension opens your PDFs, right-click the file → Open With… → Marginal PDF.
@@ -14,9 +14,10 @@ Or in VS Code: Extensions → `…` → Install from VSIX. If another extension 
 
 1. Open a PDF and select some text. A colour picker appears: the top row highlights, the bottom row underlines.
 2. On the first highlight Marginal asks for a citekey and creates `<citekey>.md` next to the PDF. The metadata comes from the file name and the PDF itself, so check it.
-3. Click a highlight to change its colour or type, go to the note, or delete it.
-4. In the note, each quote has a "Show in PDF" link above it.
-5. Ctrl+F searches the PDF, Ctrl+wheel zooms.
+3. A note box opens under the new highlight. Type your thoughts, or click elsewhere to skip. It saves by itself, Ctrl+Enter closes it.
+4. Click a highlight to read or edit its note, change its colour, open it in the `.md` file, or delete it.
+5. In the note, each quote has a "Show in PDF" link above it.
+6. Ctrl+F searches the PDF, Ctrl+wheel zooms.
 
 ## Note format
 
@@ -50,8 +51,10 @@ Your notes on the quote
 - The line in backticks holds the page, colour, type (`highlight` or `underline`), time created, time updated (if it was), and one rectangle per line of text, `[x1,y1,x2,y2]`, in PDF points from the bottom left corner of the page. A quote across two pages has `p4-5` and two groups of rectangles.
 - `^h-7k2q` is a block anchor. Link to a quote with `[[yang2026verifiable#^h-7k2q]]`, embed its text with `![[yang2026verifiable#^h-7k2q]]`.
 - Edit the quote's title and text as you like. Leave the backtick line and the anchor alone: Marginal finds the highlight by them.
-- Marginal only appends blocks, changes the backtick line, and removes a block when you press Delete. If the quote has your notes under it, it asks first.
-- `upd` changes when you edit the highlight in the PDF view, not when you edit text in the note.
+- Your notes on a quote are everything between its anchor and the next `#`, `##` or `###` heading. Write them in the PDF or straight in the file. In the note box, big headings become `####` and an open code block gets closed, so they can't swallow the next quote.
+- If you change the same note in the file while its box is open, Marginal keeps both versions.
+- Delete removes the whole block. If the quote has notes, you can choose to remove only the highlight: the backtick line goes, the quote, its anchor and your notes stay.
+- `upd` changes when you edit the highlight or its note in the PDF view, not when you edit the file by hand.
 
 ## Foam graph
 

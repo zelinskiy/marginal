@@ -101,7 +101,16 @@ export class PdfEditorProvider implements vscode.CustomReadonlyEditorProvider {
         if (!viewer.note || !(await notes.exists(viewer.note))) {
           viewer.note = (await notes.findNote(viewer.pdf)) ?? (await notes.createNote(viewer.pdf, m.info));
         }
-        if (viewer.note) await notes.addHighlight(viewer.note, m.highlight);
+        if (viewer.note) {
+          const id = await notes.addHighlight(viewer.note, m.highlight);
+          await this.refresh(viewer);
+          // The citekey prompt takes the focus away from the PDF.
+          viewer.panel.reveal();
+          this.post(viewer, { type: 'edit', id });
+        }
+        return;
+      case 'notes':
+        if (viewer.note) await notes.saveNotes(viewer.note, m.id, m.base, m.text);
         break;
       case 'restyle':
         if (viewer.note) await notes.restyle(viewer.note, m.id, m.color, m.style);
@@ -163,8 +172,7 @@ export class PdfEditorProvider implements vscode.CustomReadonlyEditorProvider {
   <span class="grow"></span>
   <button id="note" title="Open source note">Note</button>
 </div>
-<div id="container"><div id="viewer" class="pdfViewer"></div></div>
-<div id="popup" hidden></div>
+<div id="container"><div id="viewer" class="pdfViewer"></div><div id="popup" hidden></div></div>
 <div id="message">Loading PDF…</div>
 <script type="module" nonce="${nonce}" src="${uri('viewer.js')}"></script>
 </body>

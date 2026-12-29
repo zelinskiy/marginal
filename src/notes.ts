@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { appendBlock, deleteBlock, guessSource, newId, newNote, parseBlocks, pdfOfNote, restyleBlock, type Edit } from './format';
+import { appendBlock, deleteBlock, detachBlock, guessSource, newId, newNote, normalizeNotes, parseBlocks, pdfOfNote, restyleBlock, setNotes, type Block, type Edit } from './format';
 import type { Color, NewHighlight, PdfInfo, Style } from './protocol';
 
 const baseName = (uri: vscode.Uri) => uri.path.split('/').pop()!;
@@ -98,8 +98,10 @@ export async function createNote(pdf: vscode.Uri, info: PdfInfo): Promise<vscode
   return note;
 }
 
-export async function addHighlight(note: vscode.Uri, h: NewHighlight): Promise<void> {
-  await edit(note, text => appendBlock(text, h, newId(text), now(), quotesHeading()));
+export async function addHighlight(note: vscode.Uri, h: NewHighlight): Promise<string> {
+  let id = '';
+  await edit(note, text => appendBlock(text, h, (id = newId(text)), now(), quotesHeading()));
+  return id;
 }
 
 export async function restyle(note: vscode.Uri, id: string, color: Color, style: Style): Promise<void> {
@@ -109,27 +111,47 @@ export async function restyle(note: vscode.Uri, id: string, color: Color, style:
   });
 }
 
+export async function saveNotes(note: vscode.Uri, id: string, base: string, notes: string): Promise<void> {
+  let merged = false;
+  let found = false;
+  await edit(note, text => {
+    const b = parseBlocks(text).find(x => x.id === id);
+    if (!b) return undefined;
+    found = true;
+    const mine = normalizeNotes(notes);
+    if (b.notes === mine) return undefined;
+    // Changed in the .md meanwhile: keep both versions.
+    merged = b.notes !== '' && b.notes !== normalizeNotes(base);
+    return setNotes(text, b, merged ? `${b.notes}\n\n${mine}` : mine, now());
+  });
+  if (merged) {
+    void vscode.window.showWarningMessage('Marginal: this note was also changed in the .md file, so both versions were kept.');
+  } else if (!found) {
+    await vscode.env.clipboard.writeText(notes);
+    throw new Error('this quote is no longer in the note. Your text was copied to the clipboard.');
+  }
+}
+
 export async function remove(note: vscode.Uri, id: string): Promise<void> {
   const block = parseBlocks(await readText(note)).find(b => b.id === id);
   if (!block) return;
-  if (block.hasNotes) {
-    const yes = 'Delete with notes';
-    const answer = await vscode.window.showWarningMessage(
-      'This quote has your notes under it.',
-      { modal: true, detail: block.title },
-      yes
-    );
-    if (answer !== yes) return;
+  let make = (_text: string, b: Block) => deleteBlock(b);
+  if (block.notes) {
+    const all = 'Delete all';
+    const keep = 'Remove highlight, keep notes';
+    const answer = await vscode.window.showWarningMessage('This quote has your notes under it.', { modal: true }, keep, all);
+    if (!answer) return;
+    if (answer === keep) make = detachBlock;
   }
   await edit(note, text => {
     const b = parseBlocks(text).find(x => x.id === id);
-    return b && deleteBlock(b);
+    return b && make(text, b);
   });
 }
 
 export async function readHighlights(note: vscode.Uri) {
-  return parseBlocks(await readText(note)).map(({ id, title, color, style, position, hasNotes }) => ({
-    id, title, color, style, position, hasNotes,
+  return parseBlocks(await readText(note)).map(({ id, title, color, style, position, notes }) => ({
+    id, title, color, style, position, notes,
   }));
 }
 

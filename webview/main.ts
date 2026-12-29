@@ -100,7 +100,18 @@ function reveal(id: string): void {
   }, 1600);
 }
 
-// ---- popup -------------------------------------------------------------
+// ---- popup: a palette for new text, a note card for a highlight ----------
+
+interface Anchor {
+  left: number;
+  top: number;
+  bottom: number;
+}
+
+/** The highlight whose card is open, and the note text as last sent to the host. */
+let card: { id: string; saved: string; editor?: HTMLTextAreaElement } | undefined;
+let saveTimer = 0;
+const PREVIEW = 400;
 
 const button = (label: string, title: string, onClick: () => void, className = '') => {
   const b = document.createElement('button');
@@ -111,85 +122,150 @@ const button = (label: string, title: string, onClick: () => void, className = '
   return b;
 };
 
+const element = (className: string, ...children: Node[]) => {
+  const e = document.createElement('div');
+  e.className = className;
+  e.append(...children);
+  return e;
+};
+
+function saveCard(): void {
+  clearTimeout(saveTimer);
+  const text = card?.editor?.value;
+  if (!card || text === undefined || text === card.saved) return;
+  vscode.postMessage({ type: 'notes', id: card.id, base: card.saved, text });
+  card.saved = text;
+}
+
 function hidePopup(): void {
+  saveCard();
+  card = undefined;
   popup.hidden = true;
 }
 
-function showPopup(anchor: { left: number; right: number; bottom: number; top: number }, pick: (c: Color, s: Style) => void, extra: HTMLElement[] = [], title = ''): void {
-  popup.replaceChildren();
-  if (title) {
-    const t = document.createElement('div');
-    t.className = 'title';
-    t.textContent = title;
-    popup.append(t);
-  }
-  for (const style of STYLES) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    for (const color of COLORS) {
-      const name = `${style === 'highlight' ? 'Highlight' : 'Underline'}, ${color}`;
-      const b = button('Aa', name, () => {
-        hidePopup();
-        pick(color, style);
-      }, `swatch ${style}`);
+/** The popup lives in the scrolled area, so it moves with the page. */
+function place(anchor: Anchor): void {
+  popup.hidden = false;
+  const box = container.getBoundingClientRect();
+  const { width, height } = popup.getBoundingClientRect();
+  const maxTop = box.bottom - height - 4;
+  const top = anchor.bottom + 6 <= maxTop ? anchor.bottom + 6 : anchor.top - height - 6;
+  const left = Math.max(box.left + 4, Math.min(anchor.left, box.left + container.clientWidth - width - 4));
+  popup.style.left = `${left - box.left + container.scrollLeft}px`;
+  popup.style.top = `${Math.max(box.top + 4, Math.min(top, maxTop)) - box.top + container.scrollTop}px`;
+}
+
+function palette(pick: (c: Color, s: Style) => void): HTMLElement {
+  return element('palette', ...STYLES.map(style =>
+    element('row', ...COLORS.map(color => {
+      const b = button('Aa', `${style === 'highlight' ? 'Highlight' : 'Underline'}, ${color}`, () => pick(color, style), `swatch ${style}`);
       b.style.setProperty('--mark', `var(--${color})`);
       b.dataset.pick = `${style}-${color}`;
-      row.append(b);
-    }
-    popup.append(row);
+      return b;
+    }))
+  ));
+}
+
+function openCard(h: Highlight, anchor: Anchor, edit: boolean): void {
+  hidePopup();
+  const current: NonNullable<typeof card> = { id: h.id, saved: h.notes };
+  card = current;
+  const body = element('body');
+
+  const startEditing = () => {
+    const editor = document.createElement('textarea');
+    editor.placeholder = 'Your note…';
+    editor.value = current.saved;
+    editor.addEventListener('input', () => {
+      clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(saveCard, 800);
+    });
+    editor.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) hidePopup();
+    });
+    current.editor = editor;
+    body.replaceChildren(editor);
+    done.textContent = 'Done';
+    done.title = 'Save and close (Ctrl+Enter)';
+    editor.focus();
+  };
+  const done = button('Edit', 'Edit the note', () => (current.editor ? hidePopup() : startEditing()), 'text done');
+
+  const colors = palette((color, style) => {
+    colors.hidden = true;
+    vscode.postMessage({ type: 'restyle', id: h.id, color, style });
+  });
+  colors.hidden = true;
+  const colorButton = button('Colour', 'Change colour or type', () => {
+    colors.hidden = !colors.hidden;
+  }, 'text colour');
+
+  popup.replaceChildren(body, colors, element('row',
+    colorButton,
+    button('Go to note', 'Open this quote in the .md file', () => {
+      hidePopup();
+      vscode.postMessage({ type: 'openNote', id: h.id });
+    }, 'text open'),
+    button('Delete', 'Delete this highlight', () => {
+      hidePopup();
+      vscode.postMessage({ type: 'delete', id: h.id });
+    }, 'text delete'),
+    element('grow'),
+    done
+  ));
+  popup.className = 'card';
+  if (edit || !h.notes) {
+    popup.hidden = false;
+    startEditing();
+  } else {
+    const text = element('preview');
+    text.textContent = h.notes.length > PREVIEW ? `${h.notes.slice(0, PREVIEW).trimEnd()}…` : h.notes;
+    text.title = 'Click to edit';
+    text.addEventListener('click', startEditing);
+    body.append(text);
   }
-  if (extra.length) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.append(...extra);
-    popup.append(row);
-  }
-  popup.hidden = false;
-  const { width, height } = popup.getBoundingClientRect();
-  const maxTop = innerHeight - height - 4;
-  const below = anchor.bottom + 6 <= maxTop;
-  popup.style.left = `${Math.max(4, Math.min(anchor.left, innerWidth - width - 4))}px`;
-  popup.style.top = `${Math.max(4, Math.min(below ? anchor.bottom + 6 : anchor.top - height - 6, maxTop))}px`;
+  place(anchor);
+}
+
+/** Where a highlight ends on the screen. */
+function anchorOf(h: Highlight): Anchor {
+  const { page, rects } = h.position[h.position.length - 1];
+  const view = viewer.getPageView(page - 1) as PDFPageView;
+  const box = pageBox(view);
+  const [x1, y1, x2, y2] = rects[rects.length - 1];
+  const [ax, ay] = view.viewport.convertToViewportPoint(x1, y1) as number[];
+  const [bx, by] = view.viewport.convertToViewportPoint(x2, y2) as number[];
+  return { left: box.left + Math.min(ax, bx), top: box.top + Math.min(ay, by), bottom: box.top + Math.max(ay, by) };
 }
 
 document.addEventListener('pointerdown', e => {
-  if (!popup.contains(e.target as Node)) hidePopup();
+  if (!popup.hidden && !popup.contains(e.target as Node)) hidePopup();
 });
 // Keeps the text selected while a colour is being picked.
-popup.addEventListener('mousedown', e => e.preventDefault());
-container.addEventListener('scroll', hidePopup);
+popup.addEventListener('mousedown', e => {
+  if (!popup.classList.contains('card')) e.preventDefault();
+});
 
 document.addEventListener('mouseup', e => {
-  if (e.button !== 0 || !container.contains(e.target as Node)) return;
+  const target = e.target as HTMLElement;
+  if (e.button !== 0 || !container.contains(target) || popup.contains(target)) return;
   // The browser clears an old selection only after mouseup.
   setTimeout(() => {
     const selected = readSelection(viewer, viewer.pagesCount);
     if (selected) {
       const { quote, position, anchor } = selected;
-      showPopup(anchor, (color, style) => {
+      popup.className = '';
+      popup.replaceChildren(palette((color, style) => {
+        hidePopup();
         getSelection()?.removeAllRanges();
         vscode.postMessage({ type: 'add', highlight: { quote, position, color, style }, info });
-      });
+      }));
+      place(anchor);
       return;
     }
-    if ((e.target as HTMLElement).closest?.('a')) return;
+    if (target.closest?.('a')) return;
     const h = highlightAt(e.clientX, e.clientY);
-    if (!h) return;
-    showPopup(
-      { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY },
-      (color, style) => vscode.postMessage({ type: 'restyle', id: h.id, color, style }),
-      [
-        button('Go to note', 'Open this quote in the note', () => {
-          hidePopup();
-          vscode.postMessage({ type: 'openNote', id: h.id });
-        }, 'text open'),
-        button('Delete', 'Delete the quote from the note', () => {
-          hidePopup();
-          vscode.postMessage({ type: 'delete', id: h.id });
-        }, 'text delete'),
-      ],
-      h.title
-    );
+    if (h) openCard(h, { left: e.clientX, top: e.clientY, bottom: e.clientY }, false);
   });
 });
 
@@ -245,7 +321,10 @@ container.addEventListener('wheel', e => {
 
 eventBus.on('pagerendered', ({ pageNumber }: { pageNumber: number }) => drawPage(pageNumber - 1));
 eventBus.on('pagechanging', ({ pageNumber }: { pageNumber: number }) => (pageInput.value = String(pageNumber)));
-eventBus.on('scalechanging', ({ scale }: { scale: number }) => ($('zoom').textContent = `${Math.round(scale * 100)}%`));
+eventBus.on('scalechanging', ({ scale }: { scale: number }) => {
+  hidePopup();
+  $('zoom').textContent = `${Math.round(scale * 100)}%`;
+});
 eventBus.on('updateviewarea', ({ location }: { location: { pageNumber: number; top: number } }) =>
   vscode.setState({ scale: viewer.currentScaleValue, page: location.pageNumber, top: location.top })
 );
@@ -259,6 +338,10 @@ addEventListener('message', (e: MessageEvent<ToWebview>) => {
     drawAll();
   } else if (e.data.type === 'reveal') {
     reveal(e.data.id);
+  } else if (e.data.type === 'edit') {
+    const { id } = e.data;
+    const h = highlights.find(x => x.id === id);
+    if (h) openCard(h, anchorOf(h), true);
   }
 });
 

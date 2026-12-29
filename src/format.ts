@@ -1,6 +1,7 @@
 /**
  * The Markdown format of a source note. Pure functions: text in, text or edits
- * out. Nothing here ever rewrites a line the user wrote.
+ * out. The user's own lines change only in `setNotes`, which is how they edit
+ * them from the PDF.
  *
  *   ### title
  *   `p4 · yellow · highlight · 2026-12-29T15:07 · upd 2026-12-29T16:10 · [[72,510,301,522]]`
@@ -19,6 +20,9 @@ export interface Block extends Highlight {
   metaStart: number;
   metaEnd: number;
   metaLine: number;
+  hasHeading: boolean;
+  /** End of the anchor line, where the user's notes begin. */
+  notesStart: number;
   created: string;
 }
 
@@ -42,7 +46,7 @@ interface Line {
   level: number;
 }
 
-function toLines(text: string): Line[] {
+function toLines(text: string, onOpenFence?: (fence: string) => void): Line[] {
   const lines: Line[] = [];
   let start = 0;
   let fence: string | undefined;
@@ -65,6 +69,7 @@ function toLines(text: string): Line[] {
     lines.push({ text: line, start, end: start + line.length, level });
     start += raw.length + 1;
   }
+  if (fence) onOpenFence?.(fence);
   return lines;
 }
 
@@ -89,7 +94,7 @@ function formatMeta(b: Pick<Block, 'position' | 'color' | 'style' | 'created'>, 
   const first = b.position[0].page;
   const last = b.position[b.position.length - 1].page;
   const pages = first === last ? `p${first}` : `p${first}-${last}`;
-  const upd = updated ? ` · upd ${updated}` : '';
+  const upd = updated && updated !== b.created ? ` · upd ${updated}` : '';
   return `\`${pages} · ${b.color} · ${b.style} · ${b.created}${upd} · ${formatPosition(b.position)}\``;
 }
 
@@ -137,7 +142,9 @@ export function parseBlocks(text: string): Block[] {
       style: m[4] as Style,
       created: m[5],
       position,
-      hasNotes: lines.slice(notesFrom, next).some(l => l.text.trim()),
+      notes: lines.slice(notesFrom, next).map(l => l.text).join('\n').trim(),
+      hasHeading,
+      notesStart: lines[notesFrom - 1].end,
       start: lines[first].start,
       end: next < lines.length ? lines[next].start : text.length,
       metaStart: lines[i].start,
@@ -210,6 +217,31 @@ export function appendBlock(text: string, h: NewHighlight, id: string, now: stri
 
 export function restyleBlock(b: Block, color: string, style: Style, now: string): Edit {
   return { start: b.metaStart, end: b.metaEnd, text: formatMeta({ ...b, color, style }, now) };
+}
+
+/** Keeps notes inside their block: a big heading or an unclosed code fence would swallow what follows. */
+export function normalizeNotes(notes: string): string {
+  // A leading newline keeps a first line of `---` from being read as frontmatter.
+  let close = '';
+  const lines = toLines(`\n${notes.replace(/\r\n?/g, '\n')}`, fence => (close = `\n${fence}`));
+  const text = lines.map(l => (l.level > 0 && l.level < 4 ? l.text.replace(/^#+/, '####') : META.test(l.text) ? `\\${l.text}` : l.text));
+  return (text.join('\n') + close).trim();
+}
+
+export function setNotes(text: string, b: Block, notes: string, now: string): Edit {
+  const body = normalizeNotes(notes);
+  const after = b.end < text.length ? '\n\n' : '\n';
+  return {
+    start: b.metaStart,
+    end: b.end,
+    text: formatMeta(b, now) + text.slice(b.metaEnd, b.notesStart) + (body ? `\n\n${body}` : '') + after,
+  };
+}
+
+/** Removes the highlight from the PDF view; title, quote, anchor and notes stay. */
+export function detachBlock(text: string, b: Block): Edit {
+  if (!b.hasHeading) return { start: b.metaStart, end: b.metaEnd, text: '### Quote' };
+  return { start: b.metaStart, end: b.metaEnd + (/^\r?\n/.exec(text.slice(b.metaEnd))?.[0].length ?? 0), text: '' };
 }
 
 export const deleteBlock = (b: Block): Edit => ({ start: b.start, end: b.end, text: '' });

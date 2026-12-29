@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { appendBlock, applyEdit, deleteBlock, escapeMarkdown, guessSource, newNote, parseBlocks, pdfOfNote, restyleBlock, shortTitle } from '../src/format';
+import { appendBlock, applyEdit, deleteBlock, detachBlock, escapeMarkdown, guessSource, newNote, parseBlocks, pdfOfNote, restyleBlock, setNotes, shortTitle } from '../src/format';
 import { joinLines } from '../src/quote';
 import { mergeBoxes } from '../src/boxes';
 import type { NewHighlight } from '../src/protocol';
@@ -31,7 +31,7 @@ test('a block survives writing and reading', () => {
   assert.deepEqual(blocks.map(b => b.id), ['h-aaaa', 'h-bbbb']);
   assert.deepEqual(blocks[0].position, [{ page: 4, rects: [[72, 510, 301.3, 522], [72, 498, 200, 510]] }]);
   assert.equal(blocks[0].title, 'First quote');
-  assert.equal(blocks[0].hasNotes, false);
+  assert.equal(blocks[0].notes, '');
   assert.ok(text.endsWith('> ^h-bbbb\n'));
 });
 
@@ -48,7 +48,7 @@ test("the user's text is never touched", () => {
   assert.ok(added.indexOf('h-bbbb') < added.indexOf('## Another section'));
   assert.ok(added.indexOf('h-bbbb') > added.indexOf('#### subheading'));
   const block = parseBlocks(added)[0];
-  assert.ok(block.hasNotes);
+  assert.equal(block.notes, 'my thought\n\n#### subheading\nmore');
   const styled = applyEdit(added, restyleBlock(block, 'blue', 'underline', '2026-12-30T10:00'));
   assert.equal(parseBlocks(styled)[0].color, 'blue');
   assert.equal(parseBlocks(styled)[0].created, T);
@@ -84,4 +84,37 @@ test('boxes merge along a line, not across columns', () => {
   assert.equal(mergeBoxes([box(0, 0, 100), box(120, 0, 200)]).length, 2);
   const getters = Object.create({ get left() { return 1; }, get top() { return 2; }, get right() { return 3; }, get bottom() { return 4; } });
   assert.deepEqual(mergeBoxes([getters]), [{ left: 1, top: 2, right: 3, bottom: 4 }]);
+});
+
+test('notes are written, changed and cleared without touching the rest', () => {
+  const text = add(add(empty, 'First', 'h-aaaa'), 'Second', 'h-bbbb') + '\n## After\n\ntail\n';
+  const set = (t: string, i: number, notes: string) => applyEdit(t, setNotes(t, parseBlocks(t)[i], notes, T));
+  for (const i of [0, 1]) {
+    const written = set(text, i, 'one\n\ntwo');
+    assert.equal(parseBlocks(written)[i].notes, 'one\n\ntwo');
+    assert.equal(set(written, i, ''), text);
+    assert.equal(set(written, i, 'one\n\ntwo'), written);
+  }
+  assert.match(applyEdit(text, setNotes(text, parseBlocks(text)[0], 'x', '2026-12-30T10:00')), /upd 2026-12-30T10:00/);
+  const crlf = text.replace(/\n/g, '\r\n');
+  assert.equal(parseBlocks(set(crlf, 0, 'one\ntwo'))[0].notes, 'one\ntwo');
+});
+
+test('odd notes cannot break the blocks after them', () => {
+  const text = add(add(empty, 'First', 'h-aaaa'), 'Second', 'h-bbbb');
+  const meta = /^`p1.*|^`p4.*/m.exec(text)![0];
+  for (const notes of ['# big', '```\ncode', '~~~~\n# x', '---\na: b\n---', '> ^h-cccc', meta, '^foo']) {
+    const once = applyEdit(text, setNotes(text, parseBlocks(text)[0], notes, T));
+    const blocks = parseBlocks(once);
+    assert.deepEqual(blocks.map(b => b.id), ['h-aaaa', 'h-bbbb'], notes);
+    assert.equal(applyEdit(once, setNotes(once, blocks[0], blocks[0].notes, T)), once, notes);
+  }
+});
+
+test('a highlight can go while its quote and notes stay', () => {
+  let text = add(add(empty, 'First', 'h-aaaa'), 'Second', 'h-bbbb');
+  text = applyEdit(text, setNotes(text, parseBlocks(text)[1], 'keep me', T));
+  const detached = applyEdit(text, detachBlock(text, parseBlocks(text)[1]));
+  assert.deepEqual(parseBlocks(detached).map(b => [b.id, b.notes]), [['h-aaaa', '']]);
+  assert.match(detached, /### Second\n\n> Second\n> \^h-bbbb\n\nkeep me\n$/);
 });

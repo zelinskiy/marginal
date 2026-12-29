@@ -18,7 +18,8 @@ export interface Highlight {
   color: string;
   style: Style;
   position: PageRects[];
-  hasNotes: boolean;
+  /** The user's own text under the quote. */
+  notes: string;
 }
 
 export interface NewHighlight {
@@ -39,9 +40,13 @@ export type ToHost =
   | { type: 'ready' }
   | { type: 'add'; highlight: NewHighlight; info: PdfInfo }
   | { type: 'restyle'; id: string; color: Color; style: Style }
+  /** `base` is the text the edit started from, to notice changes made elsewhere meanwhile. */
+  | { type: 'notes'; id: string; base: string; text: string }
   | { type: 'delete'; id: string }
   | { type: 'openNote'; id?: string };
 
 export type ToWebview =
   | { type: 'highlights'; highlights: Highlight[] }
-  | { type: 'reveal'; id: string };
+  | { type: 'reveal'; id: string }
+  /** Opens the note card of a highlight that was just added. */
+  | { type: 'edit'; id: string };
