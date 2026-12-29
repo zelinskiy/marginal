@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<link rel="stylesheet" href="{{style}}">
+</head>
+<body data-pdf="{{pdf}}" data-pdfjs="{{pdfjs}}/">
+
+<div id="toolbar">
+  <button id="prev" title="Previous page">‹</button>
+  <input id="page" inputmode="numeric" aria-label="Page"><span id="pages"></span>
+  <button id="next" title="Next page">›</button>
+  <span class="gap"></span>
+  <button id="out" title="Zoom out">−</button><span id="zoom"></span><button id="in" title="Zoom in">+</button>
+  <button id="fit" title="Fit width">↔</button>
+  <span class="gap"></span>
+  <input id="find" type="search" placeholder="Find" aria-label="Find"><span id="found"></span>
+  <span class="grow"></span>
+  <button id="note" title="Open source note">Note</button>
+</div>
+
+<div id="container">
+  <div id="viewer" class="pdfViewer"></div>
+  <div id="popup" hidden></div>
+</div>
+
+<div id="message">Loading PDF…</div>
+
+<!-- Colours for selected text. One row per type, filled with swatches. -->
+<template id="palette-template"><div class="palette"></div></template>
+<template id="swatch-template"><button class="swatch">Aa</button></template>
+
+<!-- The card of a highlight: its note as a preview or an editor, and actions. -->
+<template id="card-template">
+  <div class="body"></div>
+  <div class="colours" hidden></div>
+  <div class="row">
+    <button class="colour" title="Change colour or type">Colour</button>
+    <button class="open" title="Open this quote in the .md file">Go to note</button>
+    <button class="delete" title="Delete this highlight">Delete</button>
+    <span class="grow"></span>
+    <button class="edit" title="Edit the note">Edit</button>
+    <button class="done" title="Save and close (Enter)" hidden>Done</button>
+  </div>
+</template>
+<template id="preview-template"><div class="preview" title="Click to edit"></div></template>
+<template id="editor-template"><textarea placeholder="Your note… (Enter saves, Ctrl+Enter adds a line)"></textarea></template>
+
+<script type="module" nonce="{{nonce}}" src="{{script}}"></script>
+</body>
+</html>

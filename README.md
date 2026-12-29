@@ -107,4 +107,5 @@ To try a build without installing it: `npm run build`, then `code --extensionDev
 - `src/format.ts`: the note format, pure functions covered by tests
 - `src/notes.ts`: finding a note and writing to it
 - `src/editor.ts`: the PDF tab and its messages
+- `webview/index.html`: all markup of the PDF tab, including the popups
 - `webview/`: the viewer, built on [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0)

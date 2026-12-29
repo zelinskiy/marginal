@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import page from '../webview/index.html';
 import * as notes from './notes';
 import type { ToHost, ToWebview } from './protocol';
 
@@ -152,30 +153,14 @@ export class PdfEditorProvider implements vscode.CustomReadonlyEditorProvider {
       `font-src ${webview.cspSource} blob: data:`,
       `style-src ${webview.cspSource} 'unsafe-inline'`,
     ].join('; ');
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${csp}">
-<link rel="stylesheet" href="${uri('viewer.css')}">
-</head>
-<body data-pdf="${attr(webview.asWebviewUri(pdf).toString())}" data-pdfjs="${uri('pdfjs')}/">
-<div id="toolbar">
-  <button id="prev" title="Previous page">‹</button>
-  <input id="page" inputmode="numeric" aria-label="Page"><span id="pages"></span>
-  <button id="next" title="Next page">›</button>
-  <span class="gap"></span>
-  <button id="out" title="Zoom out">−</button><span id="zoom"></span><button id="in" title="Zoom in">+</button>
-  <button id="fit" title="Fit width">↔</button>
-  <span class="gap"></span>
-  <input id="find" type="search" placeholder="Find" aria-label="Find"><span id="found"></span>
-  <span class="grow"></span>
-  <button id="note" title="Open source note">Note</button>
-</div>
-<div id="container"><div id="viewer" class="pdfViewer"></div><div id="popup" hidden></div></div>
-<div id="message">Loading PDF…</div>
-<script type="module" nonce="${nonce}" src="${uri('viewer.js')}"></script>
-</body>
-</html>`;
+    const values: Record<string, string> = {
+      csp,
+      nonce,
+      pdf: webview.asWebviewUri(pdf).toString(),
+      pdfjs: uri('pdfjs'),
+      style: uri('viewer.css'),
+      script: uri('viewer.js'),
+    };
+    return page.replace(/\{\{(\w+)\}\}/g, (_, key: string) => attr(values[key]));
   }
 }

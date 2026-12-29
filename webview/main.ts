@@ -113,21 +113,9 @@ let card: { id: string; saved: string; editor?: HTMLTextAreaElement } | undefine
 let saveTimer = 0;
 const PREVIEW = 400;
 
-const button = (label: string, title: string, onClick: () => void, className = '') => {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.title = title;
-  b.className = className;
-  b.addEventListener('click', onClick);
-  return b;
-};
-
-const element = (className: string, ...children: Node[]) => {
-  const e = document.createElement('div');
-  e.className = className;
-  e.append(...children);
-  return e;
-};
+/** A copy of a <template> in index.html. */
+const template = (id: string) => ($<HTMLTemplateElement>(`${id}-template`).content.cloneNode(true) as DocumentFragment);
+const first = <T extends HTMLElement>(id: string) => template(id).firstElementChild as T;
 
 function saveCard(): void {
   clearTimeout(saveTimer);
@@ -156,25 +144,35 @@ function place(anchor: Anchor): void {
 }
 
 function palette(pick: (c: Color, s: Style) => void): HTMLElement {
-  return element('palette', ...STYLES.map(style =>
-    element('row', ...COLORS.map(color => {
-      const b = button('Aa', `${style === 'highlight' ? 'Highlight' : 'Underline'}, ${color}`, () => pick(color, style), `swatch ${style}`);
-      b.style.setProperty('--mark', `var(--${color})`);
-      b.dataset.pick = `${style}-${color}`;
-      return b;
-    }))
-  ));
+  const root = first('palette');
+  for (const style of STYLES) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (const color of COLORS) {
+      const swatch = first<HTMLButtonElement>('swatch');
+      swatch.classList.add(style);
+      swatch.title = `${style}, ${color}`;
+      swatch.dataset.pick = `${style}-${color}`;
+      swatch.style.setProperty('--mark', `var(--${color})`);
+      swatch.addEventListener('click', () => pick(color, style));
+      row.append(swatch);
+    }
+    root.append(row);
+  }
+  return root;
 }
 
 function openCard(h: Highlight, anchor: Anchor, edit: boolean): void {
   hidePopup();
   const current: NonNullable<typeof card> = { id: h.id, saved: h.notes };
   card = current;
-  const body = element('body');
+  popup.className = 'card';
+  popup.replaceChildren(template('card'));
+  const part = (name: string) => popup.querySelector<HTMLElement>(`.${name}`)!;
+  const on = (name: string, click: () => void) => part(name).addEventListener('click', click);
 
   const startEditing = () => {
-    const editor = document.createElement('textarea');
-    editor.placeholder = 'Your note… (Enter saves, Ctrl+Enter adds a line)';
+    const editor = first<HTMLTextAreaElement>('editor');
     editor.value = current.saved;
     editor.addEventListener('input', () => {
       clearTimeout(saveTimer);
@@ -188,45 +186,36 @@ function openCard(h: Highlight, anchor: Anchor, edit: boolean): void {
       else hidePopup();
     });
     current.editor = editor;
-    body.replaceChildren(editor);
-    done.textContent = 'Done';
-    done.title = 'Save and close (Enter)';
+    part('body').replaceChildren(editor);
+    part('edit').hidden = true;
+    part('done').hidden = false;
     editor.focus();
   };
-  const done = button('Edit', 'Edit the note', () => (current.editor ? hidePopup() : startEditing()), 'text done');
 
-  const colors = palette((color, style) => {
-    colors.hidden = true;
+  part('colours').append(palette((color, style) => {
+    part('colours').hidden = true;
     vscode.postMessage({ type: 'restyle', id: h.id, color, style });
+  }));
+  on('colour', () => (part('colours').hidden = !part('colours').hidden));
+  on('open', () => {
+    hidePopup();
+    vscode.postMessage({ type: 'openNote', id: h.id });
   });
-  colors.hidden = true;
-  const colorButton = button('Colour', 'Change colour or type', () => {
-    colors.hidden = !colors.hidden;
-  }, 'text colour');
+  on('delete', () => {
+    hidePopup();
+    vscode.postMessage({ type: 'delete', id: h.id });
+  });
+  on('edit', startEditing);
+  on('done', hidePopup);
 
-  popup.replaceChildren(body, colors, element('row',
-    colorButton,
-    button('Go to note', 'Open this quote in the .md file', () => {
-      hidePopup();
-      vscode.postMessage({ type: 'openNote', id: h.id });
-    }, 'text open'),
-    button('Delete', 'Delete this highlight', () => {
-      hidePopup();
-      vscode.postMessage({ type: 'delete', id: h.id });
-    }, 'text delete'),
-    element('grow'),
-    done
-  ));
-  popup.className = 'card';
   if (edit || !h.notes) {
     popup.hidden = false;
     startEditing();
   } else {
-    const text = element('preview');
-    text.textContent = h.notes.length > PREVIEW ? `${h.notes.slice(0, PREVIEW).trimEnd()}…` : h.notes;
-    text.title = 'Click to edit';
-    text.addEventListener('click', startEditing);
-    body.append(text);
+    const preview = first('preview');
+    preview.textContent = h.notes.length > PREVIEW ? `${h.notes.slice(0, PREVIEW).trimEnd()}…` : h.notes;
+    preview.addEventListener('click', startEditing);
+    part('body').append(preview);
   }
   place(anchor);
 }

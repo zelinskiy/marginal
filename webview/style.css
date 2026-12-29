@@ -48,7 +48,7 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
 }
 #popup.card { width: min(380px, calc(100% - 8px)); }
 #popup .row { display: flex; gap: 4px; }
-#popup .row + .row, #popup .palette + .row, #popup .body + * { margin-top: 4px; }
+#popup .row + .row, #popup .colours + .row, #popup .colours { margin-top: 4px; }
 #popup .grow { flex: 1; }
 .preview { padding: 4px 6px; max-height: 14em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 textarea {

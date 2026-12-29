@@ -23,7 +23,7 @@ for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
 cpSync(`${pdfjs}/LICENSE`, 'dist/pdfjs/LICENSE');
 
 const builds = [
-  { entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', platform: 'node', format: 'cjs', external: ['vscode'] },
+  { entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', platform: 'node', format: 'cjs', external: ['vscode'], loader: { '.html': 'text' } },
   {
     entryPoints: { viewer: 'webview/main.ts' }, outdir: 'dist', platform: 'browser', format: 'esm',
     loader: { '.svg': 'dataurl', '.gif': 'dataurl', '.png': 'dataurl' },
