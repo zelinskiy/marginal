@@ -1,0 +1,55 @@
+:root {
+  --yellow: #ffd60a;
+  --green: #4cd964;
+  --blue: #5ac8fa;
+  --pink: #ff7aa8;
+  --purple: #b18cff;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body { font: var(--vscode-font-size) var(--vscode-font-family); color: var(--vscode-foreground); }
+
+#toolbar {
+  position: absolute; inset: 0 0 auto 0; height: 34px; box-sizing: border-box; padding: 0 8px;
+  display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden;
+  background: var(--vscode-editorWidget-background); border-bottom: 1px solid var(--vscode-widget-border, transparent);
+}
+#toolbar .gap { width: 8px; flex: none; }
+#toolbar .grow { flex: 1; }
+#zoom { min-width: 3.2em; text-align: center; }
+input {
+  font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent); padding: 2px 5px;
+}
+input:focus { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+#page { width: 3em; text-align: right; }
+#find { width: 10em; min-width: 4em; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 3px 8px; cursor: pointer;
+}
+button:hover { background: var(--vscode-toolbar-hoverBackground); }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
+
+#container { position: absolute; inset: 34px 0 0 0; overflow: auto; background: var(--vscode-editor-background); }
+#message { position: absolute; inset: 34px 0 auto 0; padding: 24px; text-align: center; }
+
+.pdfViewer .page { isolation: isolate; }
+.marginal-layer { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.mark { position: absolute; box-sizing: border-box; }
+.mark.highlight { background: color-mix(in srgb, var(--mark) 55%, white); }
+.mark.underline { border-bottom: 2px solid var(--mark); }
+.mark.flash { animation: flash 0.4s 4 alternate; }
+@keyframes flash { to { background: var(--mark); outline: 2px solid var(--mark); } }
+
+#popup {
+  position: fixed; z-index: 10; padding: 6px; border-radius: 6px; max-width: 280px;
+  background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-widget-border, #8886);
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0006);
+}
+#popup .title { padding: 2px 4px 6px; max-height: 3em; overflow: hidden; }
+#popup .row { display: flex; gap: 4px; }
+#popup .row + .row { margin-top: 4px; }
+.swatch { width: 34px; padding: 4px 0; color: #111; background: #fff; }
+.swatch.highlight, .swatch.highlight:hover { background: color-mix(in srgb, var(--mark) 55%, white); }
+.swatch.underline { text-decoration: underline 3px var(--mark); text-underline-offset: 3px; }
+.swatch.underline:hover { background: #eee; }

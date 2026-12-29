@@ -1,0 +1,77 @@
+{
+  "name": "marginal",
+  "displayName": "Marginal",
+  "description": "PDF highlights and notes stored only in Markdown. Works with Foam.",
+  "version": "0.1.0",
+  "publisher": "marginal",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "marginal.pdf",
+        "displayName": "Marginal PDF",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "marginal.openNote",
+        "title": "Open Source Note",
+        "category": "Marginal"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "marginal.openNote",
+          "when": "activeCustomEditorId == marginal.pdf"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Marginal",
+      "properties": {
+        "marginal.notesHeading": {
+          "type": "string",
+          "default": "Notes",
+          "description": "Heading of the general notes section in a new source note."
+        },
+        "marginal.quotesHeading": {
+          "type": "string",
+          "default": "Quotes",
+          "description": "Heading of the section that quotes are appended to."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p . && tsc -p webview",
+    "test": "node esbuild.mjs --test && node --test \"dist-test/*.mjs\"",
+    "package": "npm run typecheck && npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.90",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
+    "typescript": "^7.1.2"
+  }
+}
