@@ -5,7 +5,7 @@ A VS Code extension for reading PDFs. Select text, and the highlight and the quo
 ## Install
 
 ```
-code --install-extension marginal-0.2.0.vsix
+code --install-extension build/marginal-0.2.1.vsix
 ```
 
 Or in VS Code: Extensions → `…` → Install from VSIX. If another extension opens your PDFs, right-click the file → Open With… → Marginal PDF.
@@ -14,7 +14,7 @@ Or in VS Code: Extensions → `…` → Install from VSIX. If another extension 
 
 1. Open a PDF and select some text. A colour picker appears: the top row highlights, the bottom row underlines.
 2. On the first highlight Marginal asks for a citekey and creates `<citekey>.md` next to the PDF. The metadata comes from the file name and the PDF itself, so check it.
-3. A note box opens under the new highlight. Type your thoughts, or click elsewhere to skip. It saves by itself, Ctrl+Enter closes it.
+3. A note box opens under the new highlight. Type your thoughts, or click elsewhere to skip. Enter saves and closes, Ctrl+Enter adds a line. For longer writing, use Go to note.
 4. Click a highlight to read or edit its note, change its colour, open it in the `.md` file, or delete it.
 5. In the note, each quote has a "Show in PDF" link above it.
 6. Ctrl+F searches the PDF, Ctrl+wheel zooms.
@@ -97,8 +97,10 @@ With `"enabled": false` the sources are hidden in the graph, and links to them k
 ```
 npm install
 npm test
-npm run package   # type check, build and .vsix
+npm run package   # type check, then build/marginal-<version>.vsix
 ```
+
+Before a release, go through `MANUAL_TESTS.md`.
 
 To try a build without installing it: `npm run build`, then `code --extensionDevelopmentPath=<path to this folder>`.
 

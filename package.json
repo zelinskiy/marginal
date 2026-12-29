@@ -2,7 +2,7 @@
   "name": "marginal",
   "displayName": "Marginal",
   "description": "PDF highlights and notes stored only in Markdown. Works with Foam.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "marginal",
   "private": true,
   "engines": {
@@ -64,7 +64,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p . && tsc -p webview",
     "test": "node esbuild.mjs --test && node --test \"dist-test/*.mjs\"",
-    "package": "npm run typecheck && npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license"
+    "package": "npm run typecheck && npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license --out build/"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

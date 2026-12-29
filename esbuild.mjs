@@ -15,6 +15,7 @@ if (process.argv.includes('--test')) {
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/pdfjs', { recursive: true });
+mkdirSync('build', { recursive: true });
 cpSync(`${pdfjs}/legacy/build/pdf.worker.min.mjs`, 'dist/pdfjs/pdf.worker.min.mjs');
 for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
   cpSync(`${pdfjs}/${dir}`, `dist/pdfjs/${dir}`, { recursive: true });

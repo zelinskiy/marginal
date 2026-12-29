@@ -174,19 +174,23 @@ function openCard(h: Highlight, anchor: Anchor, edit: boolean): void {
 
   const startEditing = () => {
     const editor = document.createElement('textarea');
-    editor.placeholder = 'Your note…';
+    editor.placeholder = 'Your note… (Enter saves, Ctrl+Enter adds a line)';
     editor.value = current.saved;
     editor.addEventListener('input', () => {
       clearTimeout(saveTimer);
       saveTimer = window.setTimeout(saveCard, 800);
     });
     editor.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) hidePopup();
+      // While an input method is composing, Enter picks a word.
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) document.execCommand('insertText', false, '\n');
+      else hidePopup();
     });
     current.editor = editor;
     body.replaceChildren(editor);
     done.textContent = 'Done';
-    done.title = 'Save and close (Ctrl+Enter)';
+    done.title = 'Save and close (Enter)';
     editor.focus();
   };
   const done = button('Edit', 'Edit the note', () => (current.editor ? hidePopup() : startEditing()), 'text done');
